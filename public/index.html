@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Image Resizer</title>
+    <link href="https://releases.transloadit.com/uppy/v3.3.1/uppy.min.css" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #0d1117;
+            color: #e6edf3;
+            min-height: 100vh;
+            font-size: 14px;
+        }
+
+        .page { max-width: 960px; margin: 0 auto; padding: 40px 20px 60px; }
+
+        /* Header */
+        .header { margin-bottom: 32px; }
+        .header h1 { font-size: 1.5rem; font-weight: 600; margin-bottom: 4px; }
+        .header p { color: #8b949e; font-size: .875rem; }
+        .gdpr-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #0f2a1a;
+            border: 1px solid #1a4a2a;
+            color: #3fb950;
+            font-size: .75rem;
+            padding: 4px 10px;
+            border-radius: 20px;
+            margin-top: 10px;
+        }
+
+        /* Layout */
+        .layout { display: grid; grid-template-columns: 1fr 280px; gap: 24px; align-items: start; }
+        @media (max-width: 700px) { .layout { grid-template-columns: 1fr; } }
+
+        /* Uppy overrides */
+        .uppy-Dashboard--modal { z-index: 1000; }
+        .uppy-Dashboard-inner {
+            background: #161b22 !important;
+            border: 1px solid #30363d !important;
+            border-radius: 12px !important;
+        }
+        .uppy-Dashboard-AddFiles { background: #161b22 !important; }
+        .uppy-Dashboard-AddFiles-title { color: #e6edf3 !important; }
+        .uppy-DashboardTab-btn { color: #8b949e !important; }
+        .uppy-DashboardItem { background: #21262d !important; }
+        .uppy-DashboardItem-name { color: #e6edf3 !important; }
+        .uppy-DashboardItem-status { color: #8b949e !important; }
+        .uppy-StatusBar { background: #161b22 !important; border-top: 1px solid #30363d !important; }
+
+        /* Options panel */
+        .options-panel {
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 12px;
+            padding: 20px;
+        }
+        .options-panel h2 {
+            font-size: .75rem;
+            text-transform: uppercase;
+            letter-spacing: .08em;
+            color: #8b949e;
+            margin-bottom: 16px;
+        }
+        .field { margin-bottom: 16px; }
+        .field label {
+            display: block;
+            font-size: .8rem;
+            color: #8b949e;
+            margin-bottom: 5px;
+        }
+        .field select,
+        .field input[type="number"] {
+            width: 100%;
+            background: #0d1117;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            color: #e6edf3;
+            padding: 8px 10px;
+            font-size: .875rem;
+            outline: none;
+            appearance: none;
+            transition: border-color .15s;
+        }
+        .field select:focus,
+        .field input[type="number"]:focus { border-color: #6366f1; }
+
+        .field input[type="range"] {
+            width: 100%;
+            accent-color: #6366f1;
+            cursor: pointer;
+        }
+        .quality-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+        .quality-value {
+            font-size: .875rem;
+            font-variant-numeric: tabular-nums;
+            color: #e6edf3;
+            min-width: 32px;
+            text-align: right;
+        }
+
+        .hidden { display: none !important; }
+
+        /* Process button */
+        .btn-process {
+            width: 100%;
+            background: #6366f1;
+            border: none;
+            border-radius: 8px;
+            color: #fff;
+            padding: 10px;
+            font-size: .9rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background .15s;
+            margin-top: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        .btn-process:hover { background: #4f46e5; }
+        .btn-process:disabled { background: #30363d; color: #8b949e; cursor: default; }
+
+        /* Spinner */
+        .spinner {
+            width: 16px; height: 16px;
+            border: 2px solid rgba(255,255,255,.3);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin .7s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Status */
+        .status-msg {
+            margin-top: 10px;
+            font-size: .8rem;
+            text-align: center;
+            min-height: 20px;
+        }
+        .status-msg.success { color: #3fb950; }
+        .status-msg.error   { color: #f85149; }
+
+        /* Divider */
+        .divider { border: none; border-top: 1px solid #21262d; margin: 16px 0; }
+
+        /* Max files note */
+        .note { font-size: .75rem; color: #8b949e; text-align: center; margin-top: 8px; }
+
+        /* Footer GDPR block */
+        .gdpr-block {
+            margin-top: 32px;
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 12px;
+            padding: 16px 20px;
+            font-size: .8rem;
+            color: #8b949e;
+            line-height: 1.6;
+        }
+        .gdpr-block strong { color: #e6edf3; }
+    </style>
+</head>
+<body>
+<div class="page">
+
+    <div class="header">
+        <h1>Image Resizer</h1>
+        <p>Resize and convert images in bulk — up to 20 at a time.</p>
+        <div class="gdpr-badge">
+            <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+            </svg>
+            Images are processed instantly and never stored on the server
+        </div>
+    </div>
+
+    <div class="layout">
+
+        <!-- Uppy drop area -->
+        <div>
+            <div id="uppy-dashboard"></div>
+            <p class="note">Max 20 images · JPG, PNG, WebP, GIF · 15 MB per file</p>
+        </div>
+
+        <!-- Options -->
+        <div class="options-panel">
+            <h2>Options</h2>
+
+            <div class="field">
+                <label for="preset">Resize</label>
+                <select id="preset">
+                    <option value="original">Original size</option>
+                    <option value="thumbnail">Thumbnail (150 × 150, cropped)</option>
+                    <option value="small">Small — 400px wide</option>
+                    <option value="medium" selected>Medium — 800px wide</option>
+                    <option value="large">Large — 1920px wide</option>
+                    <option value="custom">Custom width…</option>
+                </select>
+            </div>
+
+            <div class="field hidden" id="custom-width-field">
+                <label for="custom-width">Custom width (px)</label>
+                <input type="number" id="custom-width" value="800" min="1" max="8000" step="1">
+            </div>
+
+            <div class="field">
+                <label for="format">Output format</label>
+                <select id="format">
+                    <option value="keep" selected>Keep original format</option>
+                    <option value="jpg">Convert to JPG</option>
+                    <option value="png">Convert to PNG</option>
+                    <option value="webp">Convert to WebP</option>
+                </select>
+            </div>
+
+            <div class="field" id="quality-field">
+                <label>Quality</label>
+                <div class="quality-row">
+                    <input type="range" id="quality" min="60" max="100" value="85" step="1">
+                    <span class="quality-value" id="quality-value">85</span>
+                </div>
+            </div>
+
+            <hr class="divider">
+
+            <button class="btn-process" id="process-btn" disabled>
+                Process &amp; Download
+            </button>
+            <div class="status-msg" id="status-msg"></div>
+        </div>
+
+    </div>
+
+    <div class="gdpr-block">
+        <strong>Privacy notice</strong> — Uploaded images are sent directly to this server for processing and are
+        <strong>immediately discarded</strong> after your ZIP file is generated. No images, metadata, or filenames
+        are logged or retained. Processing happens in memory only. This tool does not use cookies or analytics.
+    </div>
+
+</div>
+
+<script src="https://releases.transloadit.com/uppy/v3.3.1/uppy.min.js"></script>
+<script>
+    // ── Uppy setup ───────────────────────────────────────────────────────────
+
+    const uppy = new Uppy.Uppy({
+        restrictions: {
+            maxNumberOfFiles:  20,
+            maxFileSize:       15 * 1024 * 1024,
+            allowedFileTypes:  ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
+        },
+        autoProceed: false,
+    }).use(Uppy.Dashboard, {
+        target:            '#uppy-dashboard',
+        inline:            true,
+        height:            340,
+        showProgressDetails: true,
+        proudlyDisplayPoweredByUppy: false,
+        locale: {
+            strings: {
+                dropPasteFiles: 'Drop images here or %{browseFiles}',
+                browseFiles: 'browse',
+            }
+        }
+    });
+
+    uppy.on('files-added', updateBtn);
+    uppy.on('file-removed',  updateBtn);
+
+    function updateBtn() {
+        const count = uppy.getFiles().length;
+        document.getElementById('process-btn').disabled = count === 0;
+    }
+
+    // ── Options UI ───────────────────────────────────────────────────────────
+
+    const presetEl      = document.getElementById('preset');
+    const customWField  = document.getElementById('custom-width-field');
+    const formatEl      = document.getElementById('format');
+    const qualityField  = document.getElementById('quality-field');
+    const qualityEl     = document.getElementById('quality');
+    const qualityValue  = document.getElementById('quality-value');
+
+    presetEl.addEventListener('change', () => {
+        customWField.classList.toggle('hidden', presetEl.value !== 'custom');
+    });
+
+    formatEl.addEventListener('change', () => {
+        const f = formatEl.value;
+        const showQuality = f === 'jpg' || f === 'webp' ||
+            (f === 'keep'); // keep: show it; PHP only applies quality to lossy formats
+        qualityField.classList.toggle('hidden', !showQuality);
+    });
+
+    qualityEl.addEventListener('input', () => {
+        qualityValue.textContent = qualityEl.value;
+    });
+
+    // ── Process & Download ───────────────────────────────────────────────────
+
+    document.getElementById('process-btn').addEventListener('click', processImages);
+
+    async function processImages() {
+        const files = uppy.getFiles();
+        if (!files.length) return;
+
+        const btn    = document.getElementById('process-btn');
+        const status = document.getElementById('status-msg');
+
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span> Processing…';
+        status.textContent = '';
+        status.className   = 'status-msg';
+
+        const formData = new FormData();
+        files.forEach(f => formData.append('files[]', f.data, f.name));
+        formData.append('preset',       presetEl.value);
+        formData.append('format',       formatEl.value);
+        formData.append('quality',      qualityEl.value);
+        formData.append('custom_width', document.getElementById('custom-width').value);
+
+        try {
+            const res = await fetch('process.php', { method: 'POST', body: formData });
+
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({ error: 'Unknown error' }));
+                throw new Error(err.error || 'Server error ' + res.status);
+            }
+
+            const count = res.headers.get('X-Processed-Count') ?? files.length;
+            const blob  = await res.blob();
+            triggerDownload(blob, 'resized_images.zip');
+
+            status.textContent = `✓ ${count} image${count > 1 ? 's' : ''} processed — downloading ZIP`;
+            status.className   = 'status-msg success';
+        } catch (err) {
+            status.textContent = '✗ ' + err.message;
+            status.className   = 'status-msg error';
+        } finally {
+            btn.innerHTML = 'Process &amp; Download';
+            btn.disabled  = uppy.getFiles().length === 0;
+        }
+    }
+
+    function triggerDownload(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a   = document.createElement('a');
+        a.href     = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+    }
+</script>
+</body>
+</html>
